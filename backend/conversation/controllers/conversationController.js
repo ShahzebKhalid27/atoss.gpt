@@ -1,44 +1,26 @@
 const conversationService = require('../services/conversationService');
 const messageService = require('../services/messageService');
-const fs = require('fs');
 
-// Auto-detect if running in Docker or locally
-const isDocker = () => {
-  try {
-    // Check for Docker-specific files
-    if (fs.existsSync('/.dockerenv')) return true;
-    // Check cgroup (Linux containers)
-    const cgroup = fs.readFileSync('/proc/1/cgroup', 'utf8');
-    return cgroup.includes('docker') || cgroup.includes('kubepods');
-  } catch {
-    return false;
-  }
-};
-
-// Use environment variable if set, otherwise auto-detect
-const getLlmUrl = () => {
-  if (process.env.CHATBOT_SERVICE_URL) {
-    return process.env.CHATBOT_SERVICE_URL;
-  }
-  return isDocker() ? 'http://llm:8000' : 'http://localhost:8000';
-};
+/**
+ * Conversation Controller - handles HTTP requests for conversation management
+ */
 
 //POST /api/conversations
 const createConversation = async (req, res) => {
   try {
     const { userId } = req.body;
-    console.log('Received request from:', { userId }); // Debug log
+    console.log('Received request from:', { userId }); 
 
     if (!userId) {
       return res.status(400).json({ error: "userId is required" });
     }
 
     const conversation = await conversationService.createConversation({ userId, title: "Untitled" });
-    console.log('Created conversation:', conversation); // Debug log
+    console.log('Created conversation:', conversation); 
 
     res.status(201).json(conversation);
   } catch (error) {
-    console.error('Error creating conversation:', error); // Log the actual error
+    console.error('Error creating conversation:', error); 
     res.status(500).json({ error: "Failed to create conversation", details: error.message });
   }
 };
@@ -185,11 +167,11 @@ const streamMessage = async (req, res) => {
 
 /** POST /api/conversations/:conversationId/messages/batch */
 const createMessageBatch = async (req, res) => {
-  try {
-    const { conversationId } = req.params;  // ADD: Get conversationId from params
-    const { userMessage, aiMessage, userId, isNewConversation } = req.body;
+    try {
+        const { conversationId } = req.params;  
+        const { userMessage, aiMessage, userId, isNewConversation } = req.body;
 
-    let convId = conversationId;  // FIX: Use conversationId from params
+        let convId = conversationId;  
 
     // Create conversation if new
     if (isNewConversation || conversationId === 'new') {
@@ -200,14 +182,13 @@ const createMessageBatch = async (req, res) => {
       convId = newConv._id;
     }
 
-    // Update title if first message
-    const conversation = await conversationService.getConversationById(convId);
-    if (conversation && conversation.title === "Untitled") {
-      // Extract first 30 chars from user message as title
-      // TODO: Implement AI-based title generation from userMessage
-      const suggestedTitle = userMessage.substring(0, 30) + "...";
-      await conversationService.updateConversationTitle(convId, suggestedTitle);
-    }
+        // Update title if first message
+        const conversation = await conversationService.getConversationById(convId);
+        if (conversation && conversation.title === "Untitled") {
+            // Extract first 30 chars from user message as title
+            const suggestedTitle = userMessage.substring(0, 30) + "...";
+            await conversationService.updateConversationTitle(convId, suggestedTitle);
+        }
 
     // Save both messages
     const savedUserMsg = await messageService.createMessage({
@@ -239,6 +220,6 @@ module.exports = {
   getUserConversations,
   updateConversationTitle,
   deleteConversation,
-  streamMessage,        // NEW
-  createMessageBatch,   // NEW
+  streamMessage,
+  createMessageBatch,
 };
